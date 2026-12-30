@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>tminus: a compiler that refuses look-ahead in trading signals</title>
+    <meta name="description" content="Write a trading formula. If it uses the future, it does not compile. If it compiles, the history engine and the live engine give the same bits. Runs in your browser." />
+    <meta property="og:title" content="tminus: a trading formula that reads tomorrow should not compile" />
+    <meta property="og:description" content="Write a formula, watch the compiler catch look-ahead, then watch two engines agree in every bit." />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="%SITE%/og.png" />
+    <meta property="og:image:alt" content="The formula signal genius = lead(trend, 5) / trend - 1, rejected because it reads 5 bars into the future" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#0e2a33" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <a class="skip" href="#formula-title">Skip to the formula</a>
+    <header class="top">
+      <a class="name" href="/">tminus</a>
+      <nav aria-label="Page">
+        <a href="#evidence">Evidence</a>
+        <a href="#how">How it works</a>
+        <a href="https://github.com/aryanpatel142006/tminus">Source on GitHub</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="intro">
+        <h1>A trading formula that reads tomorrow’s price should not compile.</h1>
+        <p>
+          Backtests that peek at the future look brilliant and then lose money. tminus works out when every number in a formula
+          is known and rejects the ones that come too late. What compiles runs over history and live, one bar at a time, with
+          identical results down to the last bit.
+        </p>
+      </section>
+
+      <section class="bench" aria-label="Try it">
+        <div class="examples" role="group" aria-label="Example formulas" id="examples"></div>
+
+        <div class="write">
+          <div class="pane">
+            <h2 id="formula-title">Formula</h2>
+            <div id="editor"></div>
+            <div id="messages" aria-live="polite"></div>
+          </div>
+          <div class="pane reads">
+            <h2 id="reads-title">What it reads</h2>
+            <div id="ruler"></div>
+            <ul class="legend">
+              <li class="read">known in time</li>
+              <li class="late">read before it is known</li>
+              <li class="unknown">has not happened yet</li>
+              <li class="label">future, allowed in a label</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="run">
+          <div class="run-head">
+            <h2>What it computes</h2>
+            <div class="controls">
+              <label class="pick" id="output-pick">Result <select id="output"></select></label>
+              <label class="pick">Stock <select id="symbol"></select></label>
+              <button id="play" type="button">Pause</button>
+              <button id="scramble" type="button">Change the future</button>
+            </div>
+          </div>
+          <figure>
+            <div class="plot" id="plot">
+              <canvas id="canvas" role="img" aria-label="The signal over 500 bars. The live engine draws over the line of the history engine."></canvas>
+              <div class="tip" id="tip" hidden></div>
+              <div class="blocked" id="blocked" hidden>
+                <p id="blocked-text"></p>
+                <button type="button" id="apply-first">Apply the suggested fix</button>
+              </div>
+            </div>
+            <figcaption>
+              <span class="key history">history engine, all bars at once</span>
+              <span class="key live">live engine, one bar at a time</span>
+              <span class="note">Prices are made up.</span>
+            </figcaption>
+          </figure>
+          <div class="bits" id="bits"></div>
+          <p class="verdict" id="verdict" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <section id="evidence" class="evidence">
+        <h2>Evidence</h2>
+        <div class="claim">
+          <div>
+            <h3>The same bits on your device</h3>
+            <p>
+              The compiler’s own test makes 2,000 random formulas, runs both engines on unpleasant data and squeezes 1.44 million
+              results into one number. ARM, x86-64 and WebAssembly builds all give the same one. This button runs the test here.
+            </p>
+            <button type="button" id="digest">Run the test here</button>
+          </div>
+          <dl class="digests" id="digests">
+            <div><dt>ARM64 (Apple M4)</dt><dd>a96f82bcc43264a5</dd></div>
+            <div><dt>x86-64 (under Rosetta)</dt><dd>a96f82bcc43264a5</dd></div>
+            <div><dt>This browser</dt><dd id="here">not run yet</dd></div>
+          </dl>
+        </div>
+
+        <div class="claim">
+          <div>
+            <h3>Where the data starts makes no difference</h3>
+            <p>
+              A running sum picks up a slightly different rounding error for every starting point. Leave out the first 1,000 of 20,000
+              rows and both pandas and Polars change digits long after the window has filled. The changes are tiny, at most four parts
+              in a billion here, but they mean nobody can check with a plain equals sign that the live system does what the backtest did.
+            </p>
+          </div>
+          <div class="table">
+            <table>
+              <caption>Share of results whose bits change</caption>
+              <thead><tr><th scope="col">20,000 bars, 64 stocks</th><th scope="col">pandas 3.1.2</th><th scope="col">Polars 2.2.0</th><th scope="col">tminus</th></tr></thead>
+              <tbody>
+                <tr><th scope="row"><code>mean(close, 20)</code></th><td>23%</td><td>23%</td><td>0%</td></tr>
+                <tr><th scope="row"><code>std(close, 20)</code></th><td>100%</td><td>0%</td><td>0%</td></tr>
+                <tr><th scope="row"><code>std(returns(close, 1), 60)</code></th><td>99%</td><td>48%</td><td>0%</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="claim">
+          <div>
+            <h3>Two engines, because one is too slow</h3>
+            <p>
+              Running the live engine over history would also give equal results. The history engine is a separate one that cuts
+              time into pieces and runs them on all processor cores. It can do that because exact sums do not care where a piece starts.
+              Exactness is not free: Polars, which also uses all cores, is a little faster for the standard deviation.
+            </p>
+          </div>
+          <div class="table">
+            <table>
+              <caption>Nanoseconds per stock and bar, Apple M4 Pro</caption>
+              <thead><tr><th scope="col">64 stocks, 20,000 bars</th><th scope="col">pandas</th><th scope="col">Polars, all threads</th><th scope="col">live, in a loop</th><th scope="col">history, 1 thread</th><th scope="col">history, 14 threads</th></tr></thead>
+              <tbody>
+                <tr><th scope="row"><code>mean(close, 20)</code></th><td>4.8</td><td>0.9</td><td>20.3</td><td>3.4</td><td>0.4</td></tr>
+                <tr><th scope="row"><code>std(close, 20)</code></th><td>11.5</td><td>1.3</td><td>66.1</td><td>12.4</td><td>1.5</td></tr>
+                <tr><th scope="row">Momentum example</th><td>40.7</td><td>not run</td><td>101.0</td><td>25.8</td><td>3.0</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="claim">
+          <div>
+            <h3>60,000 random formulas tried to break it</h3>
+            <p>
+              For each one the test replaces all data after a random moment and looks for a change before it. None of the 34,105
+              accepted signals changed. Of the 25,081 rejected for look-ahead, 87% could be shown to use the future. The rest are
+              cases the test did not catch, or formulas such as <code>if 2 > 1 then close else lead(close, 1)</code>, where the
+              compiler is stricter than it has to be.
+            </p>
+          </div>
+          <div>
+            <h3>Equal is not the same as right</h3>
+            <p>
+              Both engines once gave the same wrong weighted average after 150,000 bars, so comparing them showed nothing. That is why
+              results are also checked against definitions written separately with exact fractions in Python, and long runs against
+              a fresh start.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section id="how" class="how">
+        <h2>How it works</h2>
+        <div class="steps">
+          <div>
+            <h3>Every number has a time</h3>
+            <p>
+              The open is known when the bar opens and the close when it ends. An earnings column may arrive two bars late.
+              <code>lag</code> moves a value into the past, <code>lead</code> into the future, and everything else is known when the
+              latest of its inputs is. A signal says when it is decided, and anything later is an error.
+            </p>
+          </div>
+          <div>
+            <h3>Sums are exact, then rounded once</h3>
+            <p>
+              A floating point number is a whole number times a power of two, so a window can be summed in integers without any error.
+              Both engines round that exact sum once and finish with the same few divisions. They may take different routes and still
+              end up on the same bits.
+            </p>
+          </div>
+          <div>
+            <h3>It writes the live code too</h3>
+            <p>
+              The compiler can also print the formula as a C++ class. For 64 stocks the momentum example takes a median of 7.8
+              microseconds per bar.
+            </p>
+            <details id="cpp">
+              <summary>Show the C++ for the formula above</summary>
+              <pre tabindex="0"><code id="cpp-code"></code></pre>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <section class="limits">
+        <h2>What it cannot catch</h2>
+        <ul>
+          <li>Stock splits, unless the price columns are declared as adjusted.</li>
+          <li>Wrong timestamps. If a column says it is known at the close and it was not, the compiler believes the column.</li>
+          <li>History that a data vendor corrected afterwards, or companies missing from it because they failed.</li>
+          <li>Trying a hundred formulas and keeping the best one.</li>
+          <li>A signal that is honest and still loses money.</li>
+        </ul>
+        <p>
+          The idea of checking look-ahead with types is not new: see
+          <a href="https://arxiv.org/abs/2607.04958">Fonseca</a> and
+          <a href="https://arxiv.org/abs/2611.07751">Tu, Xiang and Huang</a> (both 2026), and the open source project
+          <a href="https://github.com/esploro-group/sigc">sigc</a>. This one combines the check with two separate engines
+          and tests that whole formulas agree in every bit.
+        </p>
+      </section>
+    </main>
+    <footer>
+      <p>Built by Aryan Patel. <a href="https://aryan.is-a.dev/">Portfolio</a> <a href="https://github.com/aryanpatel142006/tminus">Source</a></p>
+    </footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

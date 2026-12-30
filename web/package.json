@@ -1,0 +1,25 @@
+{
+  "name": "tminus-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5183",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 5183",
+    "test": "node --test test/"
+  },
+  "dependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/lint": "^6.9.8",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.5",
+    "@fontsource-variable/overpass": "^6.0.1",
+    "@fontsource-variable/overpass-mono": "^6.0.1",
+    "@lezer/highlight": "^1.2.5"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

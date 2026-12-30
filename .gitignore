@@ -1,0 +1,14 @@
+build/
+build-*/
+.venv/
+__pycache__/
+.pytest_cache/
+*.so
+data/
+notes/
+research_notes/
+reports/
+node_modules/
+dist/
+.vercel/
+.DS_Store
