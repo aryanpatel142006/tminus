@@ -1,5 +1,7 @@
 # tminus
 
+**[Live demo](https://tminus-compiler.vercel.app)**: write a formula and watch both engines run in the browser.
+
 **A trading formula that reads tomorrow's price should not compile.** tminus is a small language for trading
 signals and a C++20 compiler for it. It works out when every number in a formula is known and rejects the ones
 that come too late. What compiles runs in two engines, one for years of history and one for live data, and
@@ -13,8 +15,6 @@ their results are the same down to the last bit.
     2 | signal genius = lead(trend, 5) / trend - 1
       |                 ^^^^^^^^^^^^^^
     help: a signal cannot use lead(); if this is what you want to predict, start the line with 'label'
-
-The page in [web](web) runs the compiler and both engines in the browser.
 
 ## What it catches
 
